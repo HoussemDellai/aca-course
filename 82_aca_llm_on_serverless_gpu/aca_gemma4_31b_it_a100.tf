@@ -89,8 +89,6 @@ resource "azurerm_container_app" "aca_gemma4_31b_it_a100" {
       concurrent_requests = 2
     }
   }
-
-  depends_on = [terraform_data.add_serverless_gpu_profile_GPU-NC24-A100]
 }
 
 output "aca_gemma4_31b_it_a100_fqdn" {

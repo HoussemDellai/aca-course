@@ -29,51 +29,53 @@ resource "azurerm_container_app" "aca_qwen_36_35b_a100" {
     container {
       image  = "vllm/vllm-openai"
       name   = "qwen36-35b-a3b"
-      cpu    = 4      # 24      # 8
-      memory = "64Gi" # "220Gi" # "56Gi"
+      cpu    = 8      # 24      # 4
+      memory = "112Gi" # "220Gi" # "64Gi"
       # src: https://docs.vllm.ai/projects/recipes/en/latest/Qwen/Qwen3.5.html#docker
       args = [
         "--model", "Qwen/Qwen3.6-35B-A3B",
+        "--dtype", "auto",
         "--tensor-parallel-size", "1",
         "--max-model-len", "32768",
-        "--gpu-memory-utilization", "0.92",
+        "--gpu-memory-utilization", "0.94",
+        "--enable-prefix-caching",
         "--enable-auto-tool-choice",
         "--tool-call-parser", "qwen3_coder",
         "--reasoning-parser", "qwen3",
-        "--max-num-seqs", "200",
+        "--max-num-seqs", "16",
+        "--max-cudagraph-capture-size", "16",
         "--host", "0.0.0.0",
         "--port", "8000"
-        # "--enable-prefix-caching",
         # "--speculative-config", jsonencode({"method": "mtp", "num_speculative_tokens": 2}),
       ]
       startup_probe {
         path                    = "/health"
         transport               = "HTTP"
-        port                    = "8000"
-        failure_count_threshold = "4"
-        initial_delay           = "60"
-        interval_seconds        = "240"
-        timeout                 = "240"
+        port                    = 8000
+        failure_count_threshold = 80
+        initial_delay           = 60
+        interval_seconds        = 30
+        timeout                 = 10
       }
 
       liveness_probe {
         path                    = "/health"
         transport               = "HTTP"
-        port                    = "8000"
-        failure_count_threshold = "4"
-        initial_delay           = "60"
-        interval_seconds        = "240"
-        timeout                 = "240"
+        port                    = 8000
+        failure_count_threshold = 4
+        initial_delay           = 30
+        interval_seconds        = 30
+        timeout                 = 10
       }
 
       readiness_probe {
         path                    = "/health"
         transport               = "HTTP"
-        port                    = "8000"
-        failure_count_threshold = "4"
-        initial_delay           = "60"
-        interval_seconds        = "240"
-        timeout                 = "240"
+        port                    = 8000
+        failure_count_threshold = 4
+        initial_delay           = 10
+        interval_seconds        = 15
+        timeout                 = 10
       }
 
       # # Optional: HF token if needed for gated models
@@ -88,8 +90,6 @@ resource "azurerm_container_app" "aca_qwen_36_35b_a100" {
       concurrent_requests = 2
     }
   }
-
-  depends_on = [terraform_data.add_serverless_gpu_profile_GPU-NC24-A100]
 }
 
 output "aca_qwen_36_35b_a100_fqdn" {
