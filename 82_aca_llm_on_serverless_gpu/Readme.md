@@ -18,6 +18,10 @@ The following resources will be deployed:
 
 ![](images/resources.png)
 
+Open WebUI enables web search by default for chats using its built-in DDGS metasearch engine, which does not require an API key. Users can change their personal web search preference. DDGS relies on public search providers, which may rate-limit or block automated requests.
+
+Open WebUI persists these settings in its configuration database. For an existing installation, saved settings can take precedence over the environment variables; update the web search engine and default interface settings in the admin panel if needed. See the [DDGS setup guide](https://docs.openwebui.com/features/chat-conversations/web-search/providers/ddgs/) and [configuration persistence guidance](https://docs.openwebui.com/reference/env-configuration/#important-note-on-configvar-environment-variables).
+
 On Azure Container Apps you can use Serverless GPU to run your containerized applications on demand, without having to manage the underlying infrastructure. The available GPU types include `NVIDIA A100`, `NVIDIA T4`. The supported GPU types are avialble with the following command.
 
 ```bash

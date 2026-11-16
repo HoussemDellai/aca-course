@@ -39,6 +39,18 @@ resource "azurerm_container_app" "open_webui" {
         name  = "OPENAI_API_BASE_URLS"
         value = "http://${azurerm_container_app.aca_gemma4_31b_it_a100.ingress.0.fqdn}/v1;http://${azurerm_container_app.aca_qwen_36_35b_a100.ingress.0.fqdn}/v1"
       }
+      env {
+        name  = "ENABLE_WEB_SEARCH"
+        value = "True"
+      }
+      env {
+        name  = "WEB_SEARCH_ENGINE"
+        value = "duckduckgo"
+      }
+      env {
+        name  = "DEFAULT_INTERFACE_SETTINGS"
+        value = jsonencode({ webSearch = "always" })
+      }
       # env {
       #   name  = "OPENAI_API_BASE_URL"
       #   value = "http://${azurerm_container_app.aca_gemma4_31b_it_a100.ingress.0.fqdn}/v1"
