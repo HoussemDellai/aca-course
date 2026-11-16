@@ -8,6 +8,15 @@ trigger:
     exclude:
     - Readme.md
 
+pr:
+  branches:
+    include:
+    - main
+  paths:
+    include:
+    - azure-pipelines.yml
+    - backend_api/*
+
 resources:
 - repo: self
 
@@ -38,6 +47,7 @@ stages:
 
     - task: Docker@2
       displayName: Push image to Docker Hub
+      condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
       inputs:
         containerRegistry: 'dockerhub-connection'
         repository: $(IMAGE_NAME)
@@ -46,6 +56,8 @@ stages:
 
 - stage: Deploy
   displayName: Deploy to Container Apps
+  dependsOn: Build
+  condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
   jobs:
   - job: Deploy
     displayName: Deploy
