@@ -19,7 +19,7 @@ resource "azurerm_container_app" "aca_qwen_36_35b_a100" {
   }
 
   template {
-    min_replicas                     = 1
+    min_replicas                     = 0
     max_replicas                     = 1
     polling_interval_in_seconds      = 30
     cooldown_period_in_seconds       = 1800 # 300 # 3600 # 
@@ -29,7 +29,7 @@ resource "azurerm_container_app" "aca_qwen_36_35b_a100" {
     container {
       image  = "vllm/vllm-openai"
       name   = "qwen36-35b-a3b"
-      cpu    = 8      # 24      # 4
+      cpu    = 8       # 24      # 4
       memory = "112Gi" # "220Gi" # "64Gi"
       # src: https://docs.vllm.ai/projects/recipes/en/latest/Qwen/Qwen3.5.html#docker
       args = [

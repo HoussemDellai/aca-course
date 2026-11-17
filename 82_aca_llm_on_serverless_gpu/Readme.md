@@ -14,9 +14,15 @@ terraform plan
 terraform apply -auto-approve
 ```
 
+Both model apps (Gemma and Qwen) use `min_replicas = 0` and scale to zero when there is no HTTP traffic. The existing cooldown is 1800 seconds (30 minutes), and each app scales up to one replica when requests arrive. Requests after scaling to zero incur a cold start while the model loads.
+
 The following resources will be deployed:
 
 ![](images/resources.png)
+
+Both model apps use `min_replicas = 0` and `max_replicas = 1`, with HTTP-based scaling. They can scale to zero after the existing 1,800-second (30-minute) idle cooldown. Incoming HTTP traffic triggers scale-up; expect a cold-start delay while the model loads. Requests from clients or monitoring through the apps' ingress can keep them active.
+
+Changing scaling settings creates new revisions. In single-revision mode, Azure keeps the old replicas running until replacements are ready. If both available A100 GPUs are already occupied, the rollout can stall with `WorkLoad Profile Full` or GPU quota errors. Completing the rollout requires spare GPU quota or an approved service interruption to deactivate the old revisions.
 
 Open WebUI enables web search by default for chats using its built-in DDGS metasearch engine, which does not require an API key. Users can change their personal web search preference. DDGS relies on public search providers, which may rate-limit or block automated requests.
 
