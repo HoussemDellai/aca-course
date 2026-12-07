@@ -2,7 +2,41 @@
 
 This project demonstrates how to deploy large language models (LLMs) on Azure Container Apps using serverless GPU capabilities. The example focuses on deploying the `Qwen-36B` model and `Gemma 4 31B` powerful LLMs, on an `NVIDIA A100` GPU.
 
+The independent [`qwen4`](qwen4/main.tf) Terraform configuration adds **Qwen4-35B-A3B** to an existing A100 environment without changing the other apps or their Terraform state.
+
 ![](images/architecture.png)
+
+## Qwen4-35B-A3B on A100
+
+Qwen4 has 35B main parameters plus a 20B n-gram embedding table. Do not reuse the Qwen 3.6 vLLM arguments: the [Qwen4 vLLM launch kernels](https://github.com/vllm-project/vllm-project.github.io/blob/main/_posts/2026-12-04-qwen4-35b-a3b.md) target newer GPU architectures, not the A100's SM80. This configuration instead uses the official **llama.cpp CUDA 12 server**, pinned to b13043's image digest, and the [GGML Q8_0 checkpoint](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF). It exposes an OpenAI-compatible API with the model alias `Qwen/Qwen4-35B-A3B`.
+
+Prerequisites: an existing workload-profiles environment with a profile named `GPU-NC24-A100`, available A100 quota, and read/write **NfsAzureFile** storage already registered on that environment. The approximately 49 GB checkpoint exceeds normal ephemeral storage limits. The app caches it in `/models/qwen4` on the mounted share, independently of other model caches. The PLE table is kept resident with `--lazy-mode off` to avoid per-token NFS reads.
+
+Run from this lab directory in PowerShell, setting the subscription and resource names explicitly:
+
+```powershell
+$env:ARM_SUBSCRIPTION_ID = "<subscription-id>"
+$env:TF_VAR_resource_group_name = "<existing-resource-group>"
+$env:TF_VAR_environment_name = "aca-env-gpu-llm"
+$env:TF_VAR_cache_storage_name = "<existing-nfs-environment-storage-name>"
+
+terraform -chdir=qwen4 init
+terraform -chdir=qwen4 fmt -check
+terraform -chdir=qwen4 validate
+terraform -chdir=qwen4 plan -out=tfplan
+terraform -chdir=qwen4 apply tfplan
+
+$url = terraform -chdir=qwen4 output -raw aca_qwen_4_35b_a100_url
+python test_qwen4.py $url
+```
+
+Keep the `qwen4` state separate from the parent lab state; the environment is a read-only data source, not a resource this configuration manages. Run the above commands from the same directory on subsequent updates, or configure your own remote state backend before sharing deployment ownership.
+
+The app reserves **8 vCPU, 112 GiB host RAM, and one A100**, with two inference slots sharing a 32,768-token context budget (16,384 tokens per slot). Both CPU thread pools are capped at 8, and `min_p` is set to zero as recommended by the model card. It scales between zero and one replica with a 30-minute idle cooldown. The first startup downloads the model; subsequent replicas reuse the NFS cache. Startup probes allow approximately 41 minutes. An ingress request can time out before the initial load completes; wait for the revision to become ready before running the smoke tests. Incoming requests and monitoring can prevent scale-to-zero.
+
+`test_qwen4.py` uses only Python's standard library and checks health/model discovery, a known-answer chat completion, SSE streaming, image understanding using an in-memory red PNG, and a structured function-call round trip. It fails on HTTP errors or incorrect output, including the server's diagnostic response. For short responses, set `chat_template_kwargs: {"enable_thinking": false, "reasoning_effort": "off"}`; specifying only `reasoning_effort: "off"` conflicts with llama.cpp's default `enable_thinking: true` and returns HTTP 500. MTP is not enabled in this conservative A100 configuration.
+
+HTTPS is required, but the example has **no API authentication**. Restrict ingress or add authentication before exposing sensitive data or production workloads. Each active replica incurs A100, CPU and RAM charges; the existing NFS storage is billed separately. Provisioning success alone does not establish that the model is ready.
 
 ## Deploy the resources
 
