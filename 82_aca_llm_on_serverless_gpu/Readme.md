@@ -8,7 +8,11 @@ The independent [`qwen4`](qwen4/main.tf) Terraform configuration adds **Qwen4-35
 
 ## Qwen4-35B-A3B on A100
 
-Qwen4 has 35B main parameters plus a 20B n-gram embedding table. Do not reuse the Qwen 3.6 vLLM arguments: the [Qwen4 vLLM launch kernels](https://github.com/vllm-project/vllm-project.github.io/blob/main/_posts/2026-12-04-qwen4-35b-a3b.md) target newer GPU architectures, not the A100's SM80. This configuration instead uses the official **llama.cpp CUDA 12 server**, pinned to b13043's image digest, and the [GGML Q8_0 checkpoint](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF). It exposes an OpenAI-compatible API with the model alias `Qwen/Qwen4-35B-A3B`.
+Qwen4 has 35B main parameters plus a 20B n-gram embedding table. This configuration uses the official **llama.cpp CUDA 12 server**, pinned to b13043's image digest, and the [GGML Q8_0 checkpoint](https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF). It exposes an OpenAI-compatible API with the model alias `Qwen/Qwen4-35B-A3B`.
+
+**Why not vLLM?** vLLM supports Qwen4, but its [documented Qwen4 configurations](https://recipes.vllm.ai/Qwen/Qwen4-35B-A3B) target newer GPUs and do not list A100; sparse-attention kernel compatibility was the concern. llama.cpp passed live tests on this A100. A vLLM deployment was not attempted, so this does not establish that every alternative vLLM configuration would fail.
+
+**16-bit weights ("Q16"):** the usual formats are FP16/BF16, not a standard Q16 quantization. Both engines support 16-bit weights generally, and Qwen4 has an official BF16 checkpoint. The vLLM recipe lists approximately 72.7 GB of GPU-resident BF16 weights plus 41 GB of host-resident embeddings, before runtime/cache overhead, making one A100 80 GB tight and requiring validation. This deployment uses Q8_0; the selected GGUF repository does not currently offer a full F16/BF16 checkpoint. Switching requires different model artifacts or conversion, not just a configuration flag.
 
 Prerequisites: an existing workload-profiles environment with a profile named `GPU-NC24-A100`, available A100 quota, and read/write **NfsAzureFile** storage already registered on that environment. The approximately 49 GB checkpoint exceeds normal ephemeral storage limits. The app caches it in `/models/qwen4` on the mounted share, independently of other model caches. The PLE table is kept resident with `--lazy-mode off` to avoid per-token NFS reads.
 
