@@ -3,6 +3,7 @@
 import argparse
 import base64
 import json
+import os
 import struct
 import unittest
 import zlib
@@ -15,36 +16,41 @@ MODEL = "Qwen/Qwen4-35B-A3B"
 
 class Qwen4EndpointTests(unittest.TestCase):
     base_url: str
+    api_key = None
+    tool_choice = {"type": "function", "function": {"name": "get_weather"}}
 
     def request(self, path, body=None):
         data = None if body is None else json.dumps(body).encode()
+        request = Request(self.base_url + path, data=data, headers={"Content-Type": "application/json"})
+        if self.api_key and path.startswith("/v1/"):
+            request.add_unredirected_header("Authorization", f"Bearer {self.api_key}")
         try:
-            return urlopen(
-                Request(
-                    self.base_url + path,
-                    data=data,
-                    headers={"Content-Type": "application/json"},
-                ),
-                timeout=240,
-            )
+            return urlopen(request, timeout=240)
         except HTTPError as error:
             with error:
                 details = error.read().decode()
             raise AssertionError(f"HTTP {error.code} from {path}: {details}") from error
 
     def completion(self, messages, **kwargs):
+        thinking = (
+            {"reasoning_effort": "none"}
+            if self.api_key
+            else {"chat_template_kwargs": {"enable_thinking": False, "reasoning_effort": "off"}}
+        )
         return {
             "model": MODEL,
             "messages": messages,
             "max_tokens": 256,
             "temperature": 0,
-            "chat_template_kwargs": {"enable_thinking": False, "reasoning_effort": "off"},
+            **thinking,
             **kwargs,
         }
 
     def test_health_and_model(self):
         with self.request("/health") as response:
-            self.assertEqual(json.load(response)["status"], "ok")
+            self.assertEqual(response.status, 200)
+            if not self.api_key:
+                self.assertEqual(json.load(response)["status"], "ok")
         with self.request("/v1/models") as response:
             self.assertIn(MODEL, [model["id"] for model in json.load(response)["data"]])
 
@@ -125,7 +131,7 @@ class Qwen4EndpointTests(unittest.TestCase):
                     },
                 }
             ],
-            tool_choice={"type": "function", "function": {"name": "get_weather"}},
+            tool_choice=self.tool_choice,
         )
         with self.request("/v1/chat/completions", body) as response:
             result = json.load(response)
@@ -148,9 +154,45 @@ class Qwen4EndpointTests(unittest.TestCase):
         self.assertIn("18", result["choices"][0]["message"]["content"])
 
 
+class VllmEndpointTests(Qwen4EndpointTests):
+    # Exercise the Qwen4 parser; a forced named call in vLLM finishes with "stop".
+    tool_choice = "auto"
+
+    def test_long_prompt(self):
+        # Exercise chunked prefill near the 8K limit, including room for the answer.
+        prompt = (
+            "The reference number is 5827. Here is a list of words:\n"
+            + " blue" * 7950
+            + "\nWhat was the reference number at the beginning? Return just the number."
+        )
+        body = self.completion([{"role": "user", "content": prompt}], max_tokens=32)
+        with self.request("/v1/chat/completions", body) as response:
+            result = json.load(response)
+        self.assertGreater(result["usage"]["prompt_tokens"], 7500)
+        self.assertEqual(result["choices"][0]["message"]["content"].strip(), "5827")
+        self.assertEqual(result["choices"][0]["finish_reason"], "stop")
+
+    def test_authentication(self):
+        for headers in ({}, {"Authorization": "Bearer invalid"}):
+            with self.subTest(headers=headers):
+                request = Request(self.base_url + "/v1/models", headers=headers)
+                with self.assertRaises(HTTPError) as caught:
+                    with urlopen(request, timeout=240):
+                        self.fail("Model discovery accepted an unauthenticated request")
+                with caught.exception as error:
+                    self.assertEqual(error.code, 401)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("url", help="HTTPS app URL from Terraform output")
+    parser.add_argument("--vllm", action="store_true", help="Use vLLM and VLLM_API_KEY")
     args = parser.parse_args()
-    Qwen4EndpointTests.base_url = args.url.rstrip("/")
-    unittest.main(argv=["test_qwen4.py"], verbosity=2)
+    tests = Qwen4EndpointTests
+    if args.vllm:
+        if not args.url.startswith("https://") or not os.getenv("VLLM_API_KEY"):
+            parser.error("--vllm requires an HTTPS URL and VLLM_API_KEY")
+        tests = VllmEndpointTests
+        tests.api_key = os.environ["VLLM_API_KEY"]
+    tests.base_url = args.url.rstrip("/")
+    unittest.main(argv=["test_qwen4.py", tests.__name__], verbosity=2)
